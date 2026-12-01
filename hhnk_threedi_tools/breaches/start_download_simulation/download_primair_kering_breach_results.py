@@ -367,8 +367,8 @@ def download_breach_scenario(base_folder, simulation_metadata_df):
 
 # %%
 if __name__ == "__main__":
-    base_folder = Path(r"H:\03.resultaten\RWS_Test\results_output")
-    simulation_metadata = base_folder.parent / "ldo_structuur" / "simulations_id.xlsx"
+    base_folder = Path(r"H:\03.resultaten\ROR_PRI_Stroom_NO")
+    simulation_metadata = base_folder / "simulations_id.xlsx"
     simulation_metadata_df = pd.read_excel(simulation_metadata, sheet_name="Sheet1")
     # new_metadata_path = r"y:\03.resultaten\IPO_Overstromingsberekeningen_compartimentering\metadata\metadata.gpkg"
     # filter_id_path = r"Y:\03.resultaten\Normering Regionale Keringen\output\scenarios_output\N&S\breach_SBMN_redo.gpkg"

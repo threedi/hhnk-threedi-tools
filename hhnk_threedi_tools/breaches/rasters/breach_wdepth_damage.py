@@ -431,9 +431,9 @@ if __name__ == "__main__":
     # Set the paths for the DEM, landuse file, base folder and configuration file
     dem_path = r"H:\02.modellen\RegionalFloodModel\work in progress\schematisation\rasters\dem_1_met_amstelmeer.tif"
     landuse_file = r"H:\01.basisgegevens\rasters\landgebruik\landuse2021_tiles\combined_rasters.vrt"
-    base_folder = Path(r"H:\03.resultaten\RWS_Test")
+    base_folder = Path(r"H:\03.resultaten\ROR_PRI_Stroom_NO")
     cfg_file = schadeschatter_path / "01_data/cfg/cfg_lizard.cfg"
-    id_scenarios = base_folder.joinpath(r"ldo_structuur\simulations_id.xlsx")
+    id_scenarios = base_folder.joinpath("simulations_id.xlsx")
     pd_scenarios = pd.read_excel(id_scenarios)
     region_paths = list(
         Path(base_folder) / "results_output" / pd_scenarios["schematitation_name"] / pd_scenarios["scenario_name"]

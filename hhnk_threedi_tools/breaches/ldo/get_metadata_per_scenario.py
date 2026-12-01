@@ -59,11 +59,17 @@ def _get_breach_info(
     if simulation_name.split("_")[-1] == "JA":
         simulation_name = simulation_name[:-3]
 
-    coordinate_x = bresen_df.loc[bresen_df["SC_NAAM"] == simulation_name, "LOC_X"].to_numpy()[0]
-    coordinate_y = bresen_df.loc[bresen_df["SC_NAAM"] == simulation_name, "LOC_Y"].to_numpy()[0]
-    naam_waterkering = bresen_df.loc[bresen_df["SC_NAAM"] == simulation_name, "LOC_NAAM_W"]
-    initial_crest_level = bresen_df.loc[bresen_df["SC_NAAM"] == simulation_name, "DBR_BR_INI"].to_numpy()[0]
-    material = bresen_df.loc[bresen_df["SC_NAAM"] == simulation_name, "DRB_MAT"].to_numpy()[0]
+    coordinate_x = bresen_df.loc[bresen_df["SC_NAAM"].str.contains(simulation_name.split("-")[0]), "LOC_X"].to_numpy()[
+        0
+    ]
+    coordinate_y = bresen_df.loc[bresen_df["SC_NAAM"].str.contains(simulation_name.split("-")[0]), "LOC_Y"].to_numpy()[
+        0
+    ]
+    naam_waterkering = bresen_df.loc[bresen_df["SC_NAAM"].str.contains(simulation_name.split("-")[0]), "LOC_NAAM_W"]
+    initial_crest_level = bresen_df.loc[
+        bresen_df["SC_NAAM"].str.contains(simulation_name.split("-")[0]), "DBR_BR_INI"
+    ].to_numpy()[0]
+    material = bresen_df.loc[bresen_df["SC_NAAM"].str.contains(simulation_name.split("-")[0]), "DRB_MAT"].to_numpy()[0]
 
     if simulations_data.exists():
         csv_simulation_data = pd.read_csv(simulations_data, sep=";")
@@ -113,8 +119,9 @@ def _get_simulation_info(
     simulation_name: str,
     metadata_df_ns: pd.DataFrame,
     fallback_model_id: int,
+    scenario_id_rana: str,
 ) -> dict:
-    simulation = api_client.usage_list(simulation__name=simulation_name)
+    simulation = api_client.usage_list(simulation__id=scenario_id_rana)
 
     try:
         if len(simulation.results) != 0:
@@ -233,7 +240,10 @@ def _fill_metadata_row(
     ce = 1
 
     if metadata_type.REGIONAAL:
-        return_period = simulation_name.split("T")[1]
+        if simulation_name.__contains__("T"):
+            return_period = simulation_name.split("T")[1]
+        else:
+            return_period = simulation_name.split("-")[-1].replace(" ", "")
     else:
         return_period = 1000
     lowest_crest_level = breach_info["initial_crest_level"] - breach_info["bresdiepte"]
@@ -343,7 +353,9 @@ def generate_ldo_metadata_per_scenario(
     for scenario_path in scenario_paths:
         breach = Breaches(scenario_path)
         simulation_name = breach.name
-
+        scenario_id_rana = scenario_id_df.loc[
+            scenario_id_df["scenario_name"] == simulation_name, "scenario_id_rana"
+        ].values.tolist()[0]
         # if simulation_name in skip_scenarios_set:
         #     print(f"Skipping {simulation_name}")
         #     skipped.append(simulation_name)
@@ -371,6 +383,7 @@ def generate_ldo_metadata_per_scenario(
                 simulation_name=simulation_name,
                 metadata_df_ns=metadata_df_ns,
                 fallback_model_id=fallback_model_id,
+                scenario_id_rana=scenario_id_rana,
             )
 
             netcdf_folder = breach.netcdf.path
@@ -424,20 +437,20 @@ if __name__ == "__main__":
         bresen_path=r"H:\03.resultaten\Overstromingsberekeningenprimairedoorbraken2024\metadata\bresslocaties.gpkg",
         metadata_template_path=metadata_template[column_class.value],
         metadata_nzk_path=r"H:\03.resultaten\Normering Regionale Keringen\metadata\bress_location_eq.shp",
-        base_folder=r"H:\03.resultaten\RWS_Test\results_output",
+        base_folder=r"H:\03.resultaten\ROR_PRI_Stroom_NO\results_output",
         # metadata_per_scenario_folder=r"h:\03.resultaten\Normering Regionale Keringen\output\scenarios_output\N&S\ldo_structuur\metadata_per_scenario",
-        scenario_id_path=r"H:\03.resultaten\RWS_Test\ldo_structuur\simulations_id.xlsx",
+        scenario_id_path=r"H:\03.resultaten\ROR_PRI_Stroom_NO\simulations_id.xlsx",
         columns_type=columns_type,
         fallback_model_id=None,
     )
     print(result)
 
-# # %%
-# bresen_path = r"H:\03.resultaten\Overstromingsberekeningenprimairedoorbraken2024\metadata\bresslocaties.gpkg"
-# metadata_template_path = metadata_template[column_class.value]
-# metadata_nzk_path = r"H:\03.resultaten\Normering Regionale Keringen\metadata\bress_location_eq.shp"
-# base_folder = r"H:\03.resultaten\RWS_Test"
-# # metadata_per_scenario_folder=r"h:\03.resultaten\Normering Regionale Keringen\output\scenarios_output\N&S\ldo_structuur\metadata_per_scenario",
-# scenario_id_path = r"H:\03.resultaten\RWS_Test\simulations_id.xlsx"
-# columns_type = columns_type
+# %%
+bresen_path = r"H:\03.resultaten\Overstromingsberekeningenprimairedoorbraken2024\metadata\bresslocaties.gpkg"
+metadata_template_path = metadata_template[column_class.value]
+metadata_nzk_path = r"H:\03.resultaten\Normering Regionale Keringen\metadata\bress_location_eq.shp"
+base_folder = r"H:\03.resultaten\ROR_PRI_Stroom_NO\results_output"
+# metadata_per_scenario_folder=r"h:\03.resultaten\Normering Regionale Keringen\output\scenarios_output\N&S\ldo_structuur\metadata_per_scenario",
+scenario_id_path = r"H:\03.resultaten\ROR_PRI_Stroom_NO\simulations_id.xlsx"
+columns_type = columns_type
 # %%

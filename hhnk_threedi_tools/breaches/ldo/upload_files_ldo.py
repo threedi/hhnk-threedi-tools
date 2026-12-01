@@ -330,12 +330,12 @@ class LdoUploadFolder(hrt.Folder):
 if __name__ == "__main__":
     # Set Paths from the data to be uploaded
 
-    base_path = Path(r"H:\03.resultaten\RWS_Test")
+    base_path = Path(r"H:\03.resultaten\ROR_PRI_Stroom_NO")
     # Excel files per scenario.
     metadata_folder = base_path.joinpath(r"ldo_structuur\metadata_per_scenario")
 
     # Excel file where the ID and size of the upload is going to be stored
-    id_scenarios = base_path.joinpath(r"ldo_structuur\simulations_id.xlsx")
+    id_scenarios = base_path.joinpath("simulations_id.xlsx")
 
     # Folder location where the scenarios are going to be copied
     ldo_structuur_path = base_path.joinpath("ldo_structuur")
