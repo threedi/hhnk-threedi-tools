@@ -22,7 +22,7 @@ import os
 import branca.colormap as cm
 import folium
 import geopandas as gpd
-from folium.plugins import FeatureGroupSubGroup, MarkerCluster, Search
+from folium.plugins import FeatureGroupSubGroup, Fullscreen, MarkerCluster, MiniMap, Search
 from PIL import Image
 
 #  CONFIGURATION  <-- EDIT THESE PATHS
@@ -255,7 +255,7 @@ m = folium.Map(
 )
 
 folium.TileLayer(
-    tiles="https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/grijs/EPSG:3857/{z}/{y}/{x}.png",
+    tiles="https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/grijs/EPSG:3857/{z}/{x}/{y}.png",
     attr='<a href="https://www.pdok.nl/" target="_blank">© Kadaster / PDOK</a> (CC BY 4.0)',
     name="PDOK - Achtergrondkaart grijs",
     max_zoom=18,
@@ -418,7 +418,7 @@ m.get_root().html.add_child(folium.Element(legend_html))
 Search(
     layer=mc_breaches,
     search_label="title",
-    search_zoom=5,
+    search_zoom=25,
     placeholder="Zoek een breslocatie...",
     collapsed=False,
     position="topleft",
@@ -435,9 +435,29 @@ m.get_root().header.add_child(
             </style>
         """)
 )
+# Add mini map
+
+MiniMap(
+    tile_layer=folium.TileLayer(
+        tiles="https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/grijs/EPSG:3857/{z}/{x}/{y}.png",
+        attr='<a href="https://www.pdok.nl/" target="_blank">© Kadaster / PDOK</a> (CC BY 4.0)',
+    ),
+    position="bottomright",
+    width=180,
+    height=150,
+    toggle_display=True,
+).add_to(m)
+
+# Fullscreen
+
+Fullscreen(
+    position="topright",
+    title="Volledig scherm",
+    title_cancel="Sluit volledig scherm",
+    force_separate_button=True,
+).add_to(m)
 
 # layer control
-
 folium.LayerControl(collapsed=False).add_to(m)
 
 # =============================================================================
