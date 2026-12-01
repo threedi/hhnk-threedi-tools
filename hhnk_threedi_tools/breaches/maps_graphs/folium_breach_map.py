@@ -22,7 +22,6 @@ import os
 import branca.colormap as cm
 import folium
 import geopandas as gpd
-from branca.element import MacroElement, Template
 from folium.plugins import FeatureGroupSubGroup, MarkerCluster, Search
 from PIL import Image
 
@@ -248,7 +247,20 @@ print(f"  Regionale Kering: {len(regionale_kering)} segments")
 print(f"  ROR: {(breaches['Doel'] == DOEL_ROR).sum()}  |  IPO: {(breaches['Doel'] == DOEL_IPO).sum()}")
 
 #  MAPA BASE
-m = folium.Map(location=[52.6483, 4.8629], tiles="cartodbpositron", zoom_start=10)
+m = folium.Map(
+    location=[52.6483, 4.8629],
+    tiles=None,
+    zoom_start=10,
+    zoom_control="bottomright",
+)
+
+folium.TileLayer(
+    tiles="https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/grijs/EPSG:3857/{z}/{y}/{x}.png",
+    attr='<a href="https://www.pdok.nl/" target="_blank">© Kadaster / PDOK</a> (CC BY 4.0)',
+    name="PDOK - Achtergrondkaart grijs",
+    max_zoom=18,
+).add_to(m)
+
 mc_breaches = MarkerCluster(
     control=False,
 ).add_to(m)
@@ -333,15 +345,13 @@ for idx, row in breaches.iterrows():
             "scenario_name": str(row.get("Scenarionaam", "")),
             "scenario_id": str(row.get("Scenario Identificatie", "")),
             "dike_name": str(row.get("Naam waterkering", "")),
+            "max_discharge": row.get("Maximaal bresdebiet"),
             "type": "ROR" if doel == DOEL_ROR else "IPO",
             "return_period": rp,
             "lat": geom.y,
             "lon": geom.x,
         }
     )
-
-fg_ror.add_to(m)
-fg_ipo.add_to(m)
 print(f"  Done. Skipped: {skipped}")
 
 # =============================================================================
@@ -403,16 +413,30 @@ legend_html = (
 m.get_root().html.add_child(folium.Element(legend_html))
 
 # =============================================================================
-#  LAYER CONTROL  (4 checkboxes)
+#  Search CONTROL
 #  =============================================================================
 Search(
     layer=mc_breaches,
-    serach_label="search_name",
-    searach_zoom=15,
+    search_label="title",
+    search_zoom=5,
     placeholder="Zoek een breslocatie...",
     collapsed=False,
     position="topleft",
 ).add_to(m)
+
+m.get_root().header.add_child(
+    folium.Element("""
+            <style>
+                .leaflet-control-search .search-input {
+                    width: 320px !important;
+                    height: 32px !important;
+                    font-size: 14px !important;
+                }
+            </style>
+        """)
+)
+
+# layer control
 
 folium.LayerControl(collapsed=False).add_to(m)
 
