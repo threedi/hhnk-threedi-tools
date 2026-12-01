@@ -22,12 +22,11 @@ import os
 import branca.colormap as cm
 import folium
 import geopandas as gpd
-from folium.plugins import MarkerCluster
+from branca.element import MacroElement, Template
+from folium.plugins import FeatureGroupSubGroup, MarkerCluster, Search
 from PIL import Image
 
-# =============================================================================
 #  CONFIGURATION  <-- EDIT THESE PATHS
-# =============================================================================
 PROJECT_DIR = r"G:\02_Werkplaatsen\06_HYD\Projecten\HKC25007 Ontsluiten Overstromingsbeelden\folium_map"
 
 # Paths to input data (GPKG) and output (HTML + PNG cache)
@@ -65,9 +64,7 @@ KLIMAAT_URL = (
     "%2C%22theme%22%3A%22Overstromingen%22%7D"
 )
 
-# =============================================================================
 #  IMAGE CACHE
-# =============================================================================
 os.makedirs(IMG_CACHE_DIR, exist_ok=True)
 
 
@@ -99,9 +96,7 @@ def encode_image(src_path):
         return ""
 
 
-# =============================================================================
 #  HELPERS
-# =============================================================================
 def step_color(return_period):
     """Return a CSS color based on the exceedance return period."""
     colormap = cm.StepColormap(
@@ -239,9 +234,7 @@ def build_popup(row, img_flood_path, img_damage_path):
     return folium.Popup(iframe, max_width=760)
 
 
-# =============================================================================
 #  LOAD DATA
-# =============================================================================
 print("Loading data...")
 breaches = gpd.read_file(BREACHES_GPKG).to_crs(epsg=4326)
 keringen = gpd.read_file(KERINGEN_GPKG).to_crs(epsg=4326)
@@ -254,34 +247,30 @@ print(f"  Primaire Kering:  {len(primaire_kering)} segments")
 print(f"  Regionale Kering: {len(regionale_kering)} segments")
 print(f"  ROR: {(breaches['Doel'] == DOEL_ROR).sum()}  |  IPO: {(breaches['Doel'] == DOEL_IPO).sum()}")
 
-# =============================================================================
 #  MAPA BASE
-# =============================================================================
 m = folium.Map(location=[52.6483, 4.8629], tiles="cartodbpositron", zoom_start=10)
+mc_breaches = MarkerCluster(
+    control=False,
+).add_to(m)
 
-# =============================================================================
 #  LAYER 1: PRIMARY DIKES  (red)
-# =============================================================================
 print("Adding Primary Dikes...")
 fg_primary = folium.FeatureGroup(name="Primaire Kering", show=True)
 add_kering_lines(primaire_kering, fg_primary, "#FF0000", "Primaire Kering")
 fg_primary.add_to(m)
 
-# =============================================================================
 #  LAYER 2: REGIONAL DIKES  (grey)
-# =============================================================================
 print("Adding Regional Dikes...")
 fg_regional = folium.FeatureGroup(name="Regionale Kering", show=True)
 add_kering_lines(regionale_kering, fg_regional, "#838383", "Regionale Kering")
 fg_regional.add_to(m)
 
-# =============================================================================
 #  LAYERS 3 & 4: BREACH MARKERS  (ROR and IPO, clustered)
-# =============================================================================
-fg_ror = folium.FeatureGroup(name="Bressen ROR", show=True)
-fg_ipo = folium.FeatureGroup(name="Bressen IPO", show=True)
-mc_ror = MarkerCluster().add_to(fg_ror)
-mc_ipo = MarkerCluster().add_to(fg_ipo)
+fg_ror = FeatureGroupSubGroup(mc_breaches, name="Bressen ROR", show=True).add_to(m)
+fg_ipo = FeatureGroupSubGroup(mc_breaches, name="Bressen IPO", show=True).add_to(m)
+
+# Registry for search and future filters
+breach_registry = []
 
 print("Adding breach markers (first run may be slow due to image caching)...")
 skipped = 0
@@ -305,12 +294,12 @@ for idx, row in breaches.iterrows():
         base_name = str(row.get("Scenarionaam", ""))
         img_flood = os.path.join(ROR_OVERSTROM_DIR, "overstroming_" + base_name + ".png")
         img_damage = os.path.join(ROR_SCHADE_DIR, "schade_" + base_name + ".png")
-        target_mc = mc_ror
+        target_mc = fg_ror
     elif doel == DOEL_IPO:
         base_name = str(row.get("Scenario Identificatie", row.get("Scenarionaam", "")))
         img_flood = os.path.join(IPO_OVERSTROM_DIR, base_name + "_max_wdiepte.png")
         img_damage = os.path.join(IPO_SCHADE_DIR, base_name + "_damage.png")
-        target_mc = mc_ipo
+        target_mc = fg_ipo
     else:
         print(f"  [skip] idx={idx} unknown Doel value: {repr(doel)}")
         skipped += 1
@@ -323,7 +312,7 @@ for idx, row in breaches.iterrows():
 
     popup = build_popup(row.to_dict(), img_flood, img_damage)
 
-    folium.CircleMarker(
+    marker = folium.CircleMarker(
         location=[geom.y, geom.x],
         radius=8,
         color="black",
@@ -334,6 +323,22 @@ for idx, row in breaches.iterrows():
         tooltip=base_name,
         popup=popup,
     ).add_to(target_mc)
+
+    marker.options["title"] = base_name
+
+    breach_registry.append(
+        {
+            "marker": marker.get_name(),
+            "group": fg_ror.get_name() if doel == DOEL_ROR else fg_ipo.get_name(),
+            "scenario_name": str(row.get("Scenarionaam", "")),
+            "scenario_id": str(row.get("Scenario Identificatie", "")),
+            "dike_name": str(row.get("Naam waterkering", "")),
+            "type": "ROR" if doel == DOEL_ROR else "IPO",
+            "return_period": rp,
+            "lat": geom.y,
+            "lon": geom.x,
+        }
+    )
 
 fg_ror.add_to(m)
 fg_ipo.add_to(m)
@@ -400,6 +405,15 @@ m.get_root().html.add_child(folium.Element(legend_html))
 # =============================================================================
 #  LAYER CONTROL  (4 checkboxes)
 #  =============================================================================
+Search(
+    layer=mc_breaches,
+    serach_label="search_name",
+    searach_zoom=15,
+    placeholder="Zoek een breslocatie...",
+    collapsed=False,
+    position="topleft",
+).add_to(m)
+
 folium.LayerControl(collapsed=False).add_to(m)
 
 # =============================================================================
