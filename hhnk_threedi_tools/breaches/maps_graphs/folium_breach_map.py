@@ -22,7 +22,7 @@ import os
 import branca.colormap as cm
 import folium
 import geopandas as gpd
-from folium.plugins import FeatureGroupSubGroup, Fullscreen, MarkerCluster, MiniMap, Search
+from folium.plugins import FeatureGroupSubGroup, Fullscreen, GroupedLayerControl, MarkerCluster, MiniMap, Search
 from PIL import Image
 
 #  CONFIGURATION  <-- EDIT THESE PATHS
@@ -420,8 +420,9 @@ Search(
     search_label="title",
     search_zoom=25,
     placeholder="Zoek een breslocatie...",
-    collapsed=False,
+    collapsed=True,
     position="topleft",
+    weight="bold",
 ).add_to(m)
 
 m.get_root().header.add_child(
@@ -457,8 +458,53 @@ Fullscreen(
     force_separate_button=True,
 ).add_to(m)
 
+# Add WMS raster layer for flood maps
+primaire_raster_layers = {}
+wms_raster = {
+    "Primaire Keringen - Overstromingsbeeld T10": "https://hhnk.lizard.net/wms/raster_c067c2a4-d5c5-44c2-9189-ba81754421b8/?request=GetCapabilities",
+    "Primaire Keringen - Overstromingsbeeld T100": "https://hhnk.lizard.net/wms/raster_ed82322e-959b-4411-9f5b-7947c4c01dd9/?request=GetCapabilities",
+    "Primaire Keringen - Overstromingsbeeld T1000": "https://hhnk.lizard.net/wms/raster_9c488101-9d95-4b92-86e3-0784c561516e/?request=GetCapabilities",
+    "Primaire Keringen - Overstromingsbeeld T3000": "https://hhnk.lizard.net/wms/raster_1c4b48bb-ba4e-48dc-a09a-efba007b661c/?request=GetCapabilities",
+    "Primaire Keringen - Overstromingsbeeld T10000": "https://hhnk.lizard.net/wms/raster_891e9b99-c94d-4128-a8f9-ffb8d6edf7ff/?request=GetCapabilities",
+    "Primaire Keringen - Overstromingsbeeld T100000": "https://hhnk.lizard.net/wms/raster_2e9b52eb-cfab-4f1c-998e-e38698d988f4/?request=GetCapabilities",
+}
+
+for layer_name, wms_url in wms_raster.items():
+    primaire_raster_layers[layer_name] = folium.WmsTileLayer(
+        url=wms_url,
+        layers="hhnk_klimaatatlas:1806_hhnk_overstromingsbeeld_doorbr",
+        name=layer_name,
+        fmt="image/png",
+        transparent=True,
+        opacity=0.5,
+        show=False,
+    ).add_to(m)
+
+regionale_kering_wms = folium.WmsTileLayer(
+    url="https://hhnk.lizard.net/wms/raster_9a0b2f28-9987-4b88-aec5-45262b5bdd34/?request=GetCapabilities",
+    layers="hhnk_klimaatatlas:1806_hhnk_overstromingsbee-lpm9noob",
+    name="Regionale Keringen",
+    fmt="image/png",
+    transparent=True,
+    opacity=0.5,
+    show=False,
+).add_to(m)
 # layer control
-folium.LayerControl(collapsed=False).add_to(m)
+GroupedLayerControl(
+    groups={
+        "Vector Layers": [
+            fg_primary,
+            fg_regional,
+            fg_ror,
+            fg_ipo,
+        ],
+        "Primaire Keringen": list(primaire_raster_layers.values()),
+        "Regionale Keringen": [regionale_kering_wms],
+    },
+    exclusive_groups=False,
+    collapsed=True,
+    position="topleft",
+).add_to(m)
 
 # =============================================================================
 #  SAVE
