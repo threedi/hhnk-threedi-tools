@@ -8,7 +8,7 @@ from pathlib import Path
 import hhnk_research_tools as hrt
 import pandas as pd
 
-import hhnk_threedi_tools.core.schematisation.upload as upload
+from hhnk_threedi_tools.core.schematisation import upload
 
 INFILTRATION_COLS = [
     "infiltration_rate",
@@ -60,7 +60,9 @@ class ModelSchematisations:
 
     def _sanity_check(self):
         """Sanity check settings tables"""
-        inter = self.settings_df.keys().intersection(self.settings_default_series.keys())
+        inter = self.settings_df.keys().intersection(
+            self.settings_default_series.keys()
+        )
         if len(inter) > 0:
             print(
                 f"""Er staan kolommen zowel in de defaut als in de andere modelsettings.
@@ -85,13 +87,17 @@ class ModelSchematisations:
         name = name
         row = self.settings_df.loc[name]
         schematisation = row["schematisation_name"]
-        threedimodel = upload.threedi.api.threedimodels_list(revision__schematisation__name=schematisation)
+        threedimodel = upload.threedi.api.threedimodels_list(
+            revision__schematisation__name=schematisation
+        )
 
         if threedimodel.results == []:
             model_revision_str = f"No previous model(s) available for: {schematisation}"
         else:
             schema_id = threedimodel.to_dict()["results"][0]["schematisation_id"]
-            latest_revision = upload.threedi.api.schematisations_latest_revision(schema_id)
+            latest_revision = upload.threedi.api.schematisations_latest_revision(
+                schema_id
+            )
             rev_model = threedimodel.to_dict()["results"][0]["name"]
             model_revision_str = f"Most recent model revision:      {rev_model} - {latest_revision.commit_message}"
         return model_revision_str
@@ -201,11 +207,17 @@ or do not use this run in the modelsplitter.
         # Additional model changes for different model types
         if name == "0d1d_test":
             # Set every channel to isolated
-            database_new.execute_sql_changes(query="UPDATE v2_channel SET calculation_type=101")
+            database_new.execute_sql_changes(
+                query="UPDATE v2_channel SET calculation_type=101"
+            )
             # hrt.execute_sql_changes(
             #     query="UPDATE v2_channel SET calculation_type=101",
             #     database=database_path_new,
             # )
+
+            # Delete all 1d2d features, because we dont use them in the hyd test.
+            database_new.execute_sql_changes(query="DELETE FROM v2_exchange_line")
+            database_new.execute_sql_changes(query="DELETE FROM v2_potential_breach")
 
             # Set controlled weirs to 10x width because we dont use controlled strcutures in hyd test.
             # To get the weir with we use the base database, so we cant accidentally run this twice.
@@ -219,7 +231,9 @@ or do not use this run in the modelsplitter.
                 INNER JOIN v2_cross_section_definition ON v2_weir.cross_section_definition_id = v2_cross_section_definition.id
                 INNER JOIN v2_control_table ON v2_weir.id = v2_control_table.target_id
                 """
-            controlled_weirs_df = database_base.execute_sql_selection(query=controlled_weirs_selection_query)
+            controlled_weirs_df = database_base.execute_sql_selection(
+                query=controlled_weirs_selection_query
+            )
             # controlled_weirs_df = hrt.execute_sql_selection(
             #     controlled_weirs_selection_query, database_path=database_path_base
             # )
@@ -289,7 +303,7 @@ or do not use this run in the modelsplitter.
     def create_local_sqlite_revision(self, commit_message):
         """Create local revision of sqlite. Will both be made when splitting and
         uploading a model through the plugin"""
-        commit_message = re.sub("[^a-zA-Z0-9() \n\.]", "", commit_message)
+        commit_message = re.sub("[^a-zA-Z0-9() \n\\.]", "", commit_message)
 
         if len(self.folder.model.schema_base.sqlite_names) != 1:
             response = "0 or >1 .sqlite file in 00_basis"
@@ -301,7 +315,9 @@ or do not use this run in the modelsplitter.
             mod_settings_default = self.folder.model.settings_default.path_if_exists
             model_sql = self.folder.model.model_sql.path_if_exists
 
-            target_path = self.folder.model.revisions.full_path(f"rev_{rev_count + 1} - {commit_message[:25]}")
+            target_path = self.folder.model.revisions.full_path(
+                f"rev_{rev_count + 1} - {commit_message[:25]}"
+            )
             target_path.mkdir(parents=True)
 
             files_copied = []
@@ -312,7 +328,9 @@ or do not use this run in the modelsplitter.
                 except Exception as e:
                     print(f"{e}")
 
-            response = f"successfully copied {' + '.join(files_copied)} to: {target_path.base}"
+            response = (
+                f"successfully copied {' + '.join(files_copied)} to: {target_path.base}"
+            )
         print(response)
         return response
 
@@ -327,7 +345,9 @@ if __name__ == "__main__":
     folder = Folders(path)
     name = "0d1d_test"
 
-    self = ModelSchematisations(folder=folder, modelsettings_path=folder.model.settings.path)
+    self = ModelSchematisations(
+        folder=folder, modelsettings_path=folder.model.settings.path
+    )
     self.create_schematisation(name=name)
     # response = self.create_local_sqlite_revision(commit_message=str(" (local split revision)"))
     # self.upload_schematisation(
