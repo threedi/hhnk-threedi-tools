@@ -8,7 +8,7 @@ from pathlib import Path
 import hhnk_research_tools as hrt
 import pandas as pd
 
-import hhnk_threedi_tools.core.schematisation.upload as upload
+from hhnk_threedi_tools.core.schematisation import upload
 
 INFILTRATION_COLS = [
     "infiltration_rate",
@@ -205,6 +205,10 @@ or do not use this run in the modelsplitter.
             database_new.execute_sql_changes(query="UPDATE v2_channel SET calculation_type=101")
             database_new.execute_sql_changes(query="UPDATE v2_manhole SET calculation_type=1")
 
+            #   Delete all 1d2d features, because we dont use them in the hyd test.
+            database_new.execute_sql_changes(query="DELETE FROM v2_exchange_line")
+            database_new.execute_sql_changes(query="DELETE FROM v2_potential_breach")
+
             # Set controlled weirs to 10x width because we dont use controlled strcutures in hyd test.
             # To get the weir with we use the base database, so we cant accidentally run this twice.
             controlled_weirs_selection_query = """
@@ -287,7 +291,7 @@ or do not use this run in the modelsplitter.
     def create_local_sqlite_revision(self, commit_message):
         """Create local revision of sqlite. Will both be made when splitting and
         uploading a model through the plugin"""
-        commit_message = re.sub("[^a-zA-Z0-9() \n\.]", "", commit_message)
+        commit_message = re.sub("[^a-zA-Z0-9() \n\\.]", "", commit_message)
 
         if len(self.folder.model.schema_base.sqlite_names) != 1:
             response = "0 or >1 .sqlite file in 00_basis"
